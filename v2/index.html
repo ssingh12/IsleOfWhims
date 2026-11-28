@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Isle of Whims</title>
+<meta name="description" content="A party game prototype: secret fates, creatures that think for themselves, and gods who can only nudge.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8F%9D%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app">
+  <section id="setup" class="screen setup">
+    <div class="intro">
+      <p class="eyebrow">Party game prototype · version 2</p>
+      <h1>Isle of Whims</h1>
+      <p class="lede">Each player is a minor god with a secret fate in mind. The creatures think for themselves. Nudge the island your way, read your rivals, and win the night.</p>
+      <div class="field"><span>Gods at the table</span>
+        <div class="stepper"><button id="pm" aria-label="Fewer players">−</button><output id="pc">3</output><button id="pp" aria-label="More players">+</button></div></div>
+      <div class="field"><span>Rounds in the night</span>
+        <div class="seg" id="roundSeg"><button data-r="1" aria-pressed="false">1</button><button data-r="3" aria-pressed="true">3</button><button data-r="5" aria-pressed="false">5</button></div></div>
+      <div class="btnrow"><button id="startBtn" class="primary">Pass and play</button><button id="phonesBtn" class="ghost big" disabled>Play with phones</button></div>
+      <p id="phonesNote" class="small">Pass and play shares this screen. Play with phones gives everyone their own controller by QR code. No accounts or sign-in needed.</p>
+      <p class="small">© 2026 Samit. All rights reserved. Prototype for playtesting. <a href="../" style="color:var(--muted)">Play version 1</a></p>
+    </div>
+    <div class="rules">
+      <h2>How a round goes</h2>
+      <ol>
+        <li>Each god secretly gets one fate.</li>
+        <li>The island wakes. Spend your 60 tokens on nudges, any time.</li>
+        <li>The first fate to come true ends the round, or night falls.</li>
+        <li>Then everyone guesses one rival's fate.</li>
+      </ol>
+      <h2>Scoring</h2>
+      <ul><li>Your fate comes true: <b>3 points</b></li><li>You guess a rival's fate correctly: <b>1 point</b></li></ul>
+      <h2>The fates</h2>
+      <ul id="fateList" class="fates"></ul>
+      <h2>New in version 2</h2>
+      <p class="new"><span>River and log bridge</span><span>Climbable tree</span><span>Nightfall</span><span>Personalities</span><span>Ward nudge</span><span>Guess the fates</span><span>Game nights</span></p>
+    </div>
+  </section>
+
+  <section id="deal" class="screen centre" hidden>
+    <p class="eyebrow" id="dealStep"></p>
+    <div class="card"><p id="dealWho" class="who"></p><p id="dealFate" class="fate" hidden></p><button id="dealBtn" class="primary">Show my fate</button></div>
+    <p class="small">Keep your fate to yourself. Everyone else looks away.</p>
+  </section>
+
+  <section id="report" class="screen centre" hidden>
+    <p class="eyebrow" id="reportRound"></p>
+    <div class="card"><h2>Tonight on the island</h2><p id="reportText" class="report"></p><div id="reportScores" class="scores"></div><button id="wakeBtnLocal" class="primary">Wake the island</button></div>
+  </section>
+
+  <section id="lobby" class="screen" hidden>
+    <p class="eyebrow" id="lobbyRound">Play with phones</p>
+    <h1 style="font-size:clamp(32px,6vw,48px)">Scan your player code</h1>
+    <p class="lede">Your phone shows your secret fate, your tokens and the nudges. This screen shows the island.</p>
+    <p class="tonight" id="lobbyReport"></p>
+    <div id="qrs" class="qrs"></div>
+    <p id="lobbyNote" class="small">Connecting this screen…</p>
+    <div class="btnrow"><button id="wakeBtn" class="primary">Wake the island</button><button id="lobbyBack" class="ghost big">Back</button></div>
+  </section>
+
+  <section id="play" class="screen play" hidden>
+    <div class="stage">
+      <div class="topbar">
+        <div class="sun"><span><b id="clock">2:30</b> until nightfall <span class="roundtag" id="roundTag"></span></span><div class="bar"><i id="sunbar"></i></div></div>
+        <button id="pauseBtn" class="ghost" aria-pressed="false">Pause</button>
+        <button id="camBtn" class="ghost" aria-pressed="true">Camera follows</button>
+        <button id="mindsBtn" class="ghost" aria-pressed="false">Show minds</button>
+      </div>
+      <div class="mapwrap">
+        <canvas id="cv" aria-label="The island, seen from above"></canvas>
+        <p id="toast" class="toast" hidden></p>
+        <div id="banner" class="banner" hidden><p id="bannerText"></p><button id="toGuessBtn" class="primary">Guess the fates</button></div>
+      </div>
+      <p class="legend">
+        <span><i class="sw" style="background:#96865f"></i>Wet bank: the crocodile can lunge here</span>
+        <span><i class="sw" style="background:#8a6239"></i>Log: the only river crossing</span>
+        <span><i class="sw" style="background:#2a1d12"></i>Rabbit burrow</span>
+        <span><i class="sw" style="background:#3f6f2c"></i>Tree: the human climbs it</span>
+      </p>
+    </div>
+    <aside class="rail">
+      <p class="tonight" id="tonight"></p>
+      <h2>Who is acting?</h2>
+      <div id="chips" class="chips"></div>
+      <h2>Nudges</h2>
+      <div id="powers" class="powers"></div>
+      <p id="hint" class="hint">Pick who is acting, then pick a nudge.</p>
+      <button id="toGuessBtn2" class="primary" hidden>Guess the fates</button>
+      <h2>Island log</h2>
+      <ol id="log" class="log"></ol>
+    </aside>
+  </section>
+
+  <section id="guess" class="screen centre" hidden>
+    <p class="eyebrow" id="guessStep"></p>
+    <div class="card" id="guessCard">
+      <p id="guessWho" class="who"></p>
+      <p id="guessAsk" class="small" hidden></p>
+      <div id="guessOpts" class="options" hidden></div>
+      <button id="guessBtn" class="primary">I'm ready to guess</button>
+    </div>
+    <p id="guessNote" class="small">Think about who nudged what. Everyone else looks away.</p>
+    <div id="guessWait" class="card" hidden><h2>Waiting for guesses</h2><div id="guessStatus" class="scores"></div><button id="revealNowBtn" class="primary">Reveal now</button></div>
+  </section>
+
+  <section id="reveal" class="screen reveal" hidden>
+    <p class="eyebrow" id="revEyebrow">The fates, unmasked</p>
+    <h1 id="revHead"></h1>
+    <p id="revSub" class="lede"></p>
+    <div class="tablewrap"><table class="table"><thead><tr><th>God</th><th>Secret fate</th><th>Guess</th><th>Round</th><th>Total</th></tr></thead><tbody id="revRows"></tbody></table></div>
+    <div class="btnrow"><button id="nextBtn" class="primary">Next round</button><button id="quitBtn" class="ghost big">End the night</button></div>
+  </section>
+
+  <section id="final" class="screen reveal" hidden>
+    <p class="eyebrow">The night is over</p>
+    <h1 id="finalHead"></h1>
+    <p id="finalSub" class="lede"></p>
+    <div id="finalScores" class="scores" style="justify-content:flex-start"></div>
+    <div class="btnrow"><button id="againBtn" class="primary">New game night</button><button id="tableBtn" class="ghost big">Change players</button></div>
+  </section>
+
+  <section id="ctrl" class="screen ctrl" hidden>
+    <div class="chead"><p id="cWho" class="who"></p><span id="cTok" class="ctok"></span></div>
+    <p id="cStatus" class="cstatus">Connecting to the island…</p>
+    <p id="cReport" class="tonight" hidden></p>
+    <button id="cFate" class="fatebtn"><small id="cFateLabel">Your secret fate</small><b id="cFateText">Tap to show</b></button>
+    <div id="cGuess" class="cpanel" hidden><h2 id="cGuessAsk"></h2><div id="cGuessOpts" class="options"></div></div>
+    <div id="cResult" class="cpanel" hidden></div>
+    <div id="cPlay">
+      <div class="topbar" style="margin-bottom:8px"><span id="cClock" class="cclock"></span></div>
+      <div id="cPowers" class="powers"></div>
+      <p id="cHint" class="hint" style="margin-top:8px">Pick a nudge, then tap the map.</p>
+      <div class="cmap" style="margin-top:8px"><canvas id="ccv" aria-label="Live map of the island"></canvas></div>
+    </div>
+  </section>
+</main>
+<script src="../vendor/qrcode.js"></script>
+<script src="../vendor/peerjs.min.js"></script>
+<script src="sim.js"></script>
+<script src="render.js"></script>
+<script src="game.js"></script>
+<script src="net.js"></script>
+</body>
+</html>

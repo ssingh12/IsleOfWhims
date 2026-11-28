@@ -2,7 +2,9 @@
 
 A party game prototype. Each player is a minor god with a secret fate in mind. The creatures on the island think for themselves; the gods can only nudge.
 
-Play it at **https://ssingh12.github.io/isleofwhims/** once GitHub Pages is switched on.
+Play it at **https://ssingh12.github.io/IsleOfWhims/**.
+
+**Version 2** (`/v2/`) adds a realistic 2D island with a river and log bridge, a climbable tree, nightfall, creature personalities, the Ward nudge, fate guessing and multi-round game nights: **https://ssingh12.github.io/IsleOfWhims/v2/**
 
 - **Deal the fates**: pass one screen round the table.
 - **Play with phones**: each player scans a QR code and uses their phone as a private controller. No accounts needed. Phones connect directly to the main screen through [PeerJS](https://peerjs.com/).
