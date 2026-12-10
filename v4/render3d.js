@@ -49,8 +49,7 @@ function makeRabbit(){
   for(const s of [-1,1]){const e=new THREE.Group();e.position.set(0.85,1.75,s*0.2);e.add(ell(MAT.rabbitDark,0.17,0.72,0.12,0,0.6,0,true));e.rotation.z=-0.35;e.rotation.x=s*0.12;body.add(e);ears.push(e)}
   body.add(ell(MAT.white,0.32,0.32,0.32,-1.25,1.0,0,true));
   for(const s of [-1,1])body.add(ell(MAT.black,0.08,0.08,0.08,1.48,1.45,s*0.24,true));
-  g.scale.setScalar(1.25);
-  return{g,parts:{body,ears},h:3.2};
+  return{g,parts:{body,ears},h:3.0};
 }
 function makeFox(){
   const g=new THREE.Group();
@@ -65,7 +64,7 @@ function makeFox(){
   const tail=new THREE.Group();tail.position.set(-1.4,1.6,0);g.add(tail);
   tail.add(ell(MAT.fox,1.15,0.4,0.4,-1.0,-0.05,0));tail.add(ell(MAT.white,0.35,0.32,0.32,-2.05,-0.08,0,true));tail.rotation.z=0.25;
   const legs=[];for(const [x,z] of [[0.95,0.38],[0.95,-0.38],[-0.95,0.38],[-0.95,-0.38]]){const l=limb(MAT.foxDark,0.13,1.15,x,1.15,z);g.add(l);legs.push(l)}
-  return{g,parts:{legs,tail,eyes:true},h:3.4};
+  return{g,parts:{legs,tail,eyes:true},h:2.9};
 }
 function makeHuman(){
   const g=new THREE.Group();
@@ -74,8 +73,7 @@ function makeHuman(){
   const arms=[];for(const z of [0.72,-0.72]){const a=limb(MAT.skin,0.13,1.25,0,3.0,z);g.add(a);arms.push(a)}
   g.add(ell(MAT.skin,0.45,0.48,0.45,0.05,3.6,0));
   const hair=ell(MAT.hair,0.47,0.36,0.47,-0.06,3.78,0);g.add(hair);
-  g.scale.setScalar(1.05);
-  return{g,parts:{legs,arms},h:4.2};
+  return{g,parts:{legs,arms},h:4.1};
 }
 function makeCroc(){
   const g=new THREE.Group();
@@ -91,14 +89,15 @@ function makeCroc(){
     segs.push(seg);parent=seg;x=-len;
   }
   for(const [lx,lz] of [[1.3,1.0],[1.3,-1.0],[-1.2,1.0],[-1.2,-1.0]]){const l=mesh(new THREE.BoxGeometry(0.7,0.25,0.35),MAT.crocDark,lx,0.2,lz);l.rotation.y=lz>0?0.5:-0.5;g.add(l)}
-  g.scale.setScalar(1.05);
-  return{g,parts:{segs,eyes:true},h:2.2};
+  return{g,parts:{segs,eyes:true},h:1.2};
 }
 const MAKERS={rabbit:makeRabbit,fox:makeFox,human:makeHuman,croc:makeCroc};
+// Relative sizes: human ~7 units tall, fox ~3.6 tall and ~8 long nose to tail, rabbit ~2.1 long, crocodile ~16 long, trees ~9–12 tall
+const SIZE={rabbit:0.85,fox:1.25,human:1.7,croc:1.42};
 
 // ---------- World ----------
 function buildTerrain(){
-  const N=260,geo=new THREE.PlaneGeometry(100,100,N,N);geo.rotateX(-Math.PI/2);
+  const N=260,geo=new THREE.PlaneGeometry(116,100,302,N);geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,col=new Float32Array(pos.count*3),c=new THREE.Color();
   for(let i=0;i<pos.count;i++){
     const X=pos.getX(i),Z=pos.getZ(i),x=X+50,y=Z+50,h=H(x,y);pos.setY(i,h*HS);
@@ -129,15 +128,15 @@ function buildScenery(){
   const trees=[],bushes=[],rocks=[];
   for(let n=0;n<3000&&(trees.length<22||bushes.length<90||rocks.length<40);n++){
     const x=6+rnd()*88,y=6+rnd()*88,h=H(x,y);if(h<0.16||Math.abs(x-riverX(y))<7)continue;const r=rnd();
-    if(h>0.5&&r<0.3&&trees.length<22)trees.push({x,y,s:0.6+rnd()*0.45});
+    if(h>0.5&&r<0.3&&trees.length<22)trees.push({x,y,s:0.85+rnd()*0.4});
     else if(r<0.75&&bushes.length<90)bushes.push({x,y,s:0.5+rnd()*0.6});
     else if(rocks.length<40)rocks.push({x,y,s:0.35+rnd()*0.7,a:rnd()*3});
   }
   const dummy=new THREE.Object3D(),col=new THREE.Color();
   const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22,0.35,2.4,6),MAT.bark,trees.length);
   const crown=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.7,1),MAT.leaf,trees.length);
-  trees.forEach((t,i)=>{const gy=GROUND(t.x,t.y);dummy.position.set(t.x-50,gy+1.2*t.s,t.y-50);dummy.scale.setScalar(t.s);dummy.rotation.set(0,t.x,0);dummy.updateMatrix();trunk.setMatrixAt(i,dummy.matrix);
-    dummy.position.set(t.x-50,gy+3.3*t.s,t.y-50);dummy.scale.set(t.s,t.s*1.15,t.s);dummy.updateMatrix();crown.setMatrixAt(i,dummy.matrix);
+  trees.forEach((t,i)=>{const gy=GROUND(t.x,t.y);dummy.position.set(t.x-50,gy+1.2*t.s*1.7,t.y-50);dummy.scale.set(t.s,t.s*1.7,t.s);dummy.rotation.set(0,t.x,0);dummy.updateMatrix();trunk.setMatrixAt(i,dummy.matrix);
+    dummy.position.set(t.x-50,gy+(4.08*1.7+0.4)*t.s,t.y-50);dummy.scale.set(t.s,t.s*1.5,t.s);dummy.updateMatrix();crown.setMatrixAt(i,dummy.matrix);
     col.setStyle(['#5a8f3a','#6a9a40','#4d8034','#73a345'][i%4],SRGB);crown.setColorAt(i,col)});
   const bush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.9,1),MAT.leafLight,bushes.length);
   bushes.forEach((b,i)=>{dummy.position.set(b.x-50,GROUND(b.x,b.y)+0.4*b.s,b.y-50);dummy.scale.set(b.s*1.2,b.s*0.8,b.s*1.2);dummy.rotation.set(0,b.x,0);dummy.updateMatrix();bush.setMatrixAt(i,dummy.matrix);
@@ -164,9 +163,9 @@ function buildSites(vm){
       const reed=mesh(new THREE.CylinderGeometry(0.05,0.07,h,5),MAT.reed,rx-50,GROUND(rx,ry)+h/2,ry-50);reed.rotation.z=(hash(i,2)-0.5)*0.3;siteGroup.add(reed)}
     for(let i=0;i<5;i++){const a=i*1.3,px=x+Math.cos(a)*1.6,py=y+Math.sin(a)*1.4;siteGroup.add(ell(MAT.rock,0.35,0.2,0.3,px-50,GROUND(px,py)+0.1,py-50,true))}}
   if(vm.tr){const [x,y]=vm.tr,gy=GROUND(x,y);
-    siteGroup.add(mesh(new THREE.CylinderGeometry(0.45,0.7,6,8),MAT.bark,x-50,gy+3,y-50));
+    const k=1.35;siteGroup.add(mesh(new THREE.CylinderGeometry(0.45*k,0.7*k,6*k,8),MAT.bark,x-50,gy+3*k,y-50));
     for(const [dx,dy,dz,r] of [[0,7.2,0,2.7],[-1.6,6.5,1.0,2.0],[1.7,6.7,-0.7,2.1],[0.3,8.4,0.3,1.8],[-0.7,6.3,-1.6,1.7]])
-      siteGroup.add(ell(MAT.leaf,r,r*0.85,r,x-50+dx,gy+dy,y-50+dz))}
+      siteGroup.add(ell(MAT.leaf,r*k,r*k*0.85,r*k,x-50+dx*k,gy+dy*k,y-50+dz*k))}
 }
 function badgeMat(ic){
   if(badgeMats.has(ic))return badgeMats.get(ic);
@@ -210,7 +209,7 @@ function init(cv){
     g.visible=false;scene.add(g);firePool.push({g,flames,light})}
   for(let i=0;i<20;i++){const g=new THREE.Group();const body=mesh(new THREE.ConeGeometry(0.32,1.5,8),MAT.carrot,0,0.4,0);body.rotation.z=Math.PI/2*0.85;g.add(body);
     for(const s of [-1,0,1]){const lf=mesh(new THREE.ConeGeometry(0.1,0.8,4),MAT.carrotTop,-0.75,0.75,s*0.15);lf.rotation.z=0.6;g.add(lf)}
-    g.scale.setScalar(1.5);g.visible=false;scene.add(g);carrotPool.push(g)}
+    g.scale.setScalar(0.85);g.visible=false;scene.add(g);carrotPool.push(g)}
   // rings for aiming, ward and nudge glow, one set per creature slot
   new ResizeObserver(size).observe(canvas);size();
   ok=true;return true;
@@ -245,7 +244,7 @@ function render(vm,opts){
   if(vm&&vm.fl)sky.lerp(new THREE.Color(0x5a6a78),0.5);
   scene.background=sky;scene.fog.color.copy(sky);
   // camera: a tabletop view from the south; it leans in on a chase
-  const cam=opts.cam||{x:50,y:50,z:1},dist=112/cam.z,el=0.86;
+  const cam=opts.cam||{x:50,y:50,z:1},dist=103/cam.z,el=0.86;
   const tx=cam.x-50,tz=cam.y-50+4;
   camera.position.set(tx,dist*Math.sin(el),tz+dist*Math.cos(el));camera.lookAt(tx,0,tz-4);
   if(!vm){renderer.render(scene,camera);return}
@@ -281,13 +280,13 @@ function render(vm,opts){
   for(const c of vm.c||[]){const [ki,x,y,heading,fl,state,id]=c,kind=KN[ki];seen.add(id);
     let m=models.get(id);
     if(!m){const made=MAKERS[kind]();m={...made,kind,a:{x,y,ph:Math.random()*6,ang:heading,t:now},badge:new THREE.Sprite(badgeMat('❗'))};
-      m.g.traverse(o=>{if(o.isMesh){o.castShadow=true}});m.base=m.g.scale.x*1.35;m.g.scale.setScalar(m.base);m.badge.scale.set(3,3,1);m.badge.renderOrder=10;scene.add(m.g);scene.add(m.badge);models.set(id,m)}
+      m.g.traverse(o=>{if(o.isMesh){o.castShadow=true}});m.base=SIZE[kind];m.h=made.h*SIZE[kind];m.g.scale.setScalar(m.base);m.badge.scale.set(3,3,1);m.badge.renderOrder=10;scene.add(m.g);scene.add(m.badge);models.set(id,m)}
     const hidden=!!(fl&2),climbed=!!(fl&4),swim=!!(fl&16);
     m.g.visible=!hidden;
     const dt=Math.max(0.001,(now-m.a.t)/1000),mv=Math.hypot(x-m.a.x,y-m.a.y);m.a.ph+=mv*1.6;m.a.x=x;m.a.y=y;m.a.t=now;
     let da=heading-m.a.ang;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;m.a.ang+=da*Math.min(1,dt*8);
     let gx=x,gy=y,ground=GROUND(x,y);
-    if(climbed&&vm.tr){gx=vm.tr[0]+0.6;gy=vm.tr[1]+0.6;ground=GROUND(gx,gy)+7.6}
+    if(climbed&&vm.tr){gx=vm.tr[0]+0.6;gy=vm.tr[1]+0.6;ground=GROUND(gx,gy)+8.6}
     else if(kind==='croc'&&ground<wy)ground=wy-0.55;
     else if(swim)ground=wy-1.0;
     else if(onLog(x,y))ground=Math.max(ground,0.045*HS+1.5);

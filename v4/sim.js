@@ -39,7 +39,7 @@ function riverX(y){
   return RIVER.at(-1)[0];
 }
 function islandH(x,y){
-  const dx=x-50,dy=y-50,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
+  const dx=(x-47.5)/1.08,dy=y-50,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx); // stretched east-west to fill a TV
   const edge=37+4*Math.sin(3*a+0.7)+2.5*Math.sin(5*a+2)+1.5*Math.sin(9*a+1);
   return 1-r/edge+0.05*Math.sin(x*0.23+1)*Math.cos(y*0.19);
 }
@@ -296,7 +296,7 @@ const BRAIN={
   },
   croc(c){
     const fear=drive(c,'fear'),hunger=drive(c,'hunger');
-    if(fear>40){const a=Math.atan2(c.y-50,c.x-50);crocGo(c,clamp(50+Math.cos(a)*46,3,97),clamp(50+Math.sin(a)*46,3,97),true);c.state='retreat';return}
+    if(fear>40){const a=Math.atan2(c.y-50,c.x-50);crocGo(c,clamp(48+Math.cos(a)*52,2,98.5),clamp(50+Math.sin(a)*46,3,97),true);c.state='retreat';return}
     if(hunger>35){const prey=seen(c,['human','fox','rabbit'],sightOf(c),true);
       for(const o of S.creatures)if(o.alive&&o.state==='drink'&&o.ward<=0&&!prey.some(p=>p.o===o)){const d=dist(o,c);if(d<c.hearing)prey.push({o,d})}
       if(prey.length){const score=p=>p.d-(p.o.state==='drink'||p.o.swim?30:0)-(H(p.o.x,p.o.y)<S.sea+CROC_LUNGE&&!onLog(p.o.x,p.o.y)?15:0);
