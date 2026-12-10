@@ -4,6 +4,8 @@ A party game prototype. Each player is a minor god with a secret fate in mind. T
 
 Play it at **https://ssingh12.github.io/IsleOfWhims/**.
 
+**Version 4** (`/v4/`) is built for a TV: a full-screen island with live commentary, Player 1's phone running the night, emoji reactions, slow-motion replays of catches, computer gods to fill a table, and a self-playing demo: **https://ssingh12.github.io/IsleOfWhims/v4/**
+
 **Version 3** (`/v3/`) puts the island in 3D on the shared screen (three.js, in the browser), with phones still showing a 2D map: **https://ssingh12.github.io/IsleOfWhims/v3/**
 
 **Version 2** (`/v2/`) adds a realistic 2D island with a river and log bridge, a climbable tree, nightfall, creature personalities, the Ward nudge, fate guessing and multi-round game nights: **https://ssingh12.github.io/IsleOfWhims/v2/**
