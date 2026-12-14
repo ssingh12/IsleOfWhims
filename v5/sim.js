@@ -159,7 +159,7 @@ function drive(c,key){ // Drive_final = (D_base * I_divine) + F_decay, the nudge
   for(const n of c.nudges){if(n.key!==key)continue;const k=1-n.t/n.dur;mult*=1+(n.mult-1)*k;add+=n.add*k}
   return clamp(c[key]*mult+add,0,100);
 }
-function sightOf(c){const d=dusk();return c.sight*(c.kind==='fox'?1+0.08*d:c.kind==='croc'?1:1-0.4*d)}
+function sightOf(c){const d=dusk();return c.sight*(c.kind==='fox'?1+0.08*d:c.kind==='croc'?1:1-0.4*d)*(S.fogUntil>S.t?0.5:1)}
 const catchable=o=>o.alive&&!o.hidden&&!o.climbed&&o.ward<=0;
 function seen(c,kinds,sight=sightOf(c),prey=false){
   const out=[];for(const o of S.creatures){if(o===c||!o.alive||o.hidden||o.climbed||!kinds.includes(o.kind))continue;if(prey&&o.ward>0)continue;

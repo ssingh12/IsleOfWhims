@@ -212,3 +212,25 @@ canvas.aiming{cursor:crosshair}
 .reactbar button:active{background:var(--panel-2)}
 #cHost .primary{align-self:stretch;text-align:center}
 .new span.hot{background:rgba(243,180,67,.18);border-color:rgba(243,180,67,.6)}
+
+/* ---------- v5: names, hunches, audience votes, fog, titles ---------- */
+.fhint{display:block;font-weight:400;font-size:12.5px;color:var(--muted);max-width:22em}
+.namefld{margin:4px 0 14px;text-align:left}.namefld label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.namerow{display:flex;gap:8px;align-items:center}.namerow input{flex:1;min-width:0;font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel-2);color:inherit}
+.namerow .ghost{padding:10px 12px;font-size:18px}
+.fogfx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2.5s;background:radial-gradient(ellipse at 50% 55%,rgba(225,232,236,.55),rgba(215,224,230,.8));z-index:2}
+.fogfx.on{opacity:1}
+.hunchcard,.votecard{position:absolute;left:50%;top:calc(var(--gut) + 6.6em);transform:translateX(-50%);z-index:6;min-width:min(34em,80vw);max-width:90vw;
+  background:rgba(10,30,38,.82);backdrop-filter:blur(8px);border:1px solid rgba(243,180,67,.55);border-radius:18px;padding:.8em 1.1em;font-size:var(--hud);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.hunchcard h3,.votecard h3{margin:0 0 .35em;font-size:1.15em}.hunchcard .tag,.votecard .tag{color:var(--gold,#f3b443);font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:.72em}
+.hunchcard .bar,.votecard .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.15);margin:.5em 0 .3em;overflow:hidden}.hunchcard .bar i,.votecard .bar i{display:block;height:100%;background:#f3b443;transition:width .25s linear}
+.hrows{display:flex;flex-wrap:wrap;gap:.4em .8em;justify-content:center;margin-top:.4em}.hrow{display:flex;align-items:center;gap:.35em;font-size:.85em}
+.hrow button{font:inherit;font-size:.9em;padding:.2em .7em;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:inherit;cursor:pointer}
+.hrow button[aria-pressed="true"]{background:#f3b443;color:#1b1410;border-color:#f3b443}.hrow .done{opacity:.8}
+.vopts{display:flex;gap:.6em;justify-content:center;flex-wrap:wrap;margin-top:.3em}.vopt{flex:1;min-width:8em;padding:.45em .6em;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}
+.vopt b{display:block}.vopt small{display:block;opacity:.75;font-size:.75em}.vopt .n{font-size:1.4em;font-weight:800;color:#f3b443}.vopt.win{border-color:#f3b443;background:rgba(243,180,67,.18)}
+.titles{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:12px;margin:18px 0}
+.titles .t{background:var(--panel-2);border:1px solid var(--line);border-radius:16px;padding:12px 14px}.titles .t b{display:block;font-family:Fredoka,sans-serif;font-size:20px;color:#f3b443}.titles .t small{color:var(--muted)}
+.hunchp .yesno{display:flex;gap:10px}.hunchp .yesno button{flex:1;font:inherit;font-size:20px;font-weight:700;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel-2);color:inherit}
+.hunchp .yesno button[aria-pressed="true"]{background:#f3b443;color:#1b1410;border-color:#f3b443}
+.qcard.aud{border-style:dashed}

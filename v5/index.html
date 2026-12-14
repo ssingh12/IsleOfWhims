@@ -24,8 +24,10 @@
         <div class="seg" id="roundSeg"><button data-r="1" aria-pressed="false">1</button><button data-r="3" aria-pressed="true">3</button><button data-r="5" aria-pressed="false">5</button></div></div>
       <div class="field"><span>Computer gods</span>
         <div class="stepper"><button id="am" aria-label="Fewer computer gods">−</button><output id="ac">0</output><button id="ap" aria-label="More computer gods">+</button></div></div>
+      <div class="field"><span>Catch-up power<small class="fhint">Gods behind on points start the next round with extra power</small></span>
+        <div class="seg" id="catchSeg"><button data-v="1" aria-pressed="true">On</button><button data-v="0" aria-pressed="false">Off</button></div></div>
       <div class="btnrow"><button id="startBtn" class="primary">Pass and play</button><button id="phonesBtn" class="ghost big" disabled>Play with phones</button><button id="demoBtn" class="ghost big">Watch a demo</button></div>
-      <p id="phonesNote" class="small">Pass and play shares this screen. Play with phones puts the island on your TV and gives everyone a controller by QR code; Player 1’s phone runs the night. Watch a demo lets computer gods play by themselves. No accounts or sign-in needed.</p>
+      <p id="phonesNote" class="small">Pass and play shares this screen. Play with phones puts the island on your TV and gives everyone a controller by QR code; Player 1’s phone runs the night, and anyone else can join as audience to vote on wild events. Watch a demo lets computer gods play by themselves. No accounts or sign-in needed.</p>
       <p class="small">© 2026 Samit. All rights reserved. Prototype for playtesting. <a href="../v4/" style="color:var(--muted)">Play version 4</a></p>
     </div>
     <div class="rules">
@@ -37,17 +39,19 @@
         <li>Then everyone guesses one rival's fate.</li>
       </ol>
       <h2>Scoring</h2>
-      <ul><li>Your fate comes true: <b>3 points</b></li><li>You guess a rival's fate correctly: <b>1 point</b></li></ul>
+      <ul><li>Your fate comes true: <b>3 points</b></li><li>You guess a rival's fate correctly: <b>1 point</b></li><li>A quick hunch comes good: <b>1 point</b>. Hunches are free: a yes-or-no call on what happens in the next 20 seconds.</li></ul>
       <h2>The fates</h2>
       <ul id="fateList" class="fates"></ul>
       <h2>What’s on the island</h2>
-      <p class="new"><span class="hot">Eagle</span><span class="hot">Boar</span><span class="hot">Raft building</span><span class="hot">Fishing</span><span>River and log bridge</span><span>Climbable tree</span><span>Nightfall</span><span>Personalities</span><span>Ward nudge</span><span>Guess the fates</span><span>Game nights</span><span>Full-screen 3D</span><span>Live commentary</span><span>Computer gods</span><span>Replays</span><span>Reactions</span></p>
+      <p class="new"><span class="hot">Eagle</span><span class="hot">Boar</span><span class="hot">Raft building</span><span class="hot">Fishing</span><span class="hot">Quick hunches</span><span class="hot">Audience votes</span><span class="hot">God names and titles</span><span class="hot">Catch-up power</span><span>River and log bridge</span><span>Climbable tree</span><span>Nightfall</span><span>Personalities</span><span>Ward nudge</span><span>Guess the fates</span><span>Game nights</span><span>Full-screen 3D</span><span>Live commentary</span><span>Computer gods</span><span>Replays</span><span>Reactions</span></p>
     </div>
   </section>
 
   <section id="deal" class="screen centre" hidden>
     <p class="eyebrow" id="dealStep"></p>
-    <div class="card"><p id="dealWho" class="who"></p><p id="dealFate" class="fate" hidden></p><button id="dealBtn" class="primary">Show my fate</button></div>
+    <div class="card"><p id="dealWho" class="who"></p>
+      <div id="dealNameWrap" class="namefld"><label for="dealName">Your god name</label><div class="namerow"><input id="dealName" maxlength="18" autocomplete="off"><button id="dealShuffle" class="ghost" aria-label="Suggest a name">🎲</button></div></div>
+      <p id="dealFate" class="fate" hidden></p><button id="dealBtn" class="primary">Show my fate</button></div>
     <p class="small">Keep your fate to yourself. Everyone else looks away.</p>
   </section>
 
@@ -94,6 +98,7 @@
           <p id="hint" class="hint">Pick who is acting, then pick a nudge.</p>
         </div>
       </div>
+      <div id="fogfx" class="fogfx"></div><div id="hunch" class="hunchcard" hidden></div><div id="vote" class="votecard" hidden></div>
       <p id="toast" class="toast" hidden></p>
       <p id="replayTag" class="replaytag" hidden>Replay</p>
       <div id="banner" class="banner" hidden><p id="bannerText"></p><button id="toGuessBtn" class="primary">Guess the fates</button></div>
@@ -125,6 +130,7 @@
     <h1 id="finalHead"></h1>
     <p id="finalSub" class="lede"></p>
     <div id="finalScores" class="scores" style="justify-content:flex-start"></div>
+    <div id="finalTitles" class="titles"></div>
     <div class="btnrow"><button id="againBtn" class="primary">New game night</button><button id="tableBtn" class="ghost big">Change players</button></div>
   </section>
 
@@ -133,6 +139,9 @@
     <p id="cStatus" class="cstatus">Connecting to the island…</p>
     <p id="cReport" class="tonight" hidden></p>
     <button id="cFate" class="fatebtn"><small id="cFateLabel">Your secret fate</small><b id="cFateText">Tap to show</b></button>
+    <div id="cName" class="cpanel" hidden><h2>Your god name</h2><div class="namerow"><input id="cNameIn" maxlength="18" autocomplete="off"><button id="cNameShuffle" class="ghost" aria-label="Suggest a name">🎲</button></div><button id="cNameSave" class="primary">Use this name</button></div>
+    <div id="cHunch" class="cpanel hunchp" hidden><h2 id="cHunchQ"></h2><div class="yesno"><button data-a="1">Yes</button><button data-a="0">No</button></div><p id="cHunchNote" class="small"></p></div>
+    <div id="cVote" class="cpanel" hidden><h2>Vote for a wild event</h2><div id="cVoteOpts" class="options"></div><p id="cVoteNote" class="small"></p></div>
     <div id="cGuess" class="cpanel" hidden><h2 id="cGuessAsk"></h2><div id="cGuessOpts" class="options"></div></div>
     <div id="cResult" class="cpanel" hidden></div>
     <div id="cHost" class="cpanel" hidden><h2>You’re running the night</h2><button id="cHostBtn" class="primary"></button></div>

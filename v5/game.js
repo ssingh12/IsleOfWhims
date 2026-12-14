@@ -30,10 +30,18 @@ for(const b of document.querySelectorAll('#roundSeg button'))b.onclick=()=>{G.ro
 $('#startBtn').onclick=()=>startNight('local');
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// ---------- God names ----------
+const NAME_A=['Old','Little','Grand','Silent','Wild','Bright','Grey','Restless','Sleepy','Laughing','Gentle','Crooked'];
+const NAME_B=['Mossback','Tide-Caller','Ember','Thistle','Driftwood','Moonfern','Pebble','Thunderhum','Reedsong','Saltwind','Glowworm','Fogbeard'];
+const godName=()=>NAME_A[Math.floor(Math.random()*NAME_A.length)]+' '+NAME_B[Math.floor(Math.random()*NAME_B.length)];
+const cleanName=s=>String(s||'').replace(/[<>&"]/g,'').replace(/\s+/g,' ').trim().slice(0,18);
+G.names={};G.catchup=true;
+function setName(i,n){n=cleanName(n);if(!n||!Number.isInteger(i)||i<0)return false;G.names[i]=n;const p=G.players[i];if(p&&!p.ai){p.name=n;if(!$('#play').hidden)renderRail()}return true}
+for(const b of document.querySelectorAll('#catchSeg button'))b.onclick=()=>{G.catchup=b.dataset.v==='1';for(const o of document.querySelectorAll('#catchSeg button'))o.setAttribute('aria-pressed',o===b)};
 function makePlayers(nh,na){
-  const ps=[];for(let i=0;i<nh;i++)ps.push({name:'Player '+(i+1),color:PCOL[ps.length],score:0,ai:null});
+  const ps=[];for(let i=0;i<nh;i++)ps.push({name:G.names[i]||'Player '+(i+1),color:PCOL[ps.length],score:0,ai:null});
   const types=shuffle(AI_TYPES.slice());for(let i=0;i<na;i++)ps.push({name:types[i].name,color:PCOL[ps.length],score:0,ai:types[i].id});
-  return ps.map(p=>({...p,fate:null,tokens:START_TOKENS,spent:0,guess:null,roundPts:0}));
+  return ps.map(p=>({...p,fate:null,tokens:START_TOKENS,spent:0,guess:null,roundPts:0,bonus:0,st:{fates:0,guesses:0,hunches:0,spent:0,nudges:0}}));
 }
 function startNight(mode){
   clearLater();G.mode=mode;G.round=0;
@@ -43,7 +51,9 @@ function startNight(mode){
 function startDemo(){clearLater();G.mode='demo';G.round=0;G.rounds=Infinity;G.players=makePlayers(0,4);nextRound()}
 function nextRound(){
   G.round++;const deck=shuffle(FATES.slice());
-  G.players.forEach((p,i)=>{p.fate=deck[i];p.tokens=START_TOKENS;p.spent=0;p.guess=null;p.roundPts=0});
+  G.players.forEach((p,i)=>{p.fate=deck[i];p.tokens=START_TOKENS;p.spent=0;p.guess=null;p.roundPts=0;p.bonus=0});
+  // catch-up power: gods behind the leader get a little extra, so a night stays close
+  if(G.catchup&&G.round>1){const top=Math.max(...G.players.map(p=>p.score));for(const p of G.players){p.bonus=Math.min(20,(top-p.score)*4);p.tokens+=p.bonus}}
   G.traits=pickTraits();G.roundId=Math.random().toString(36).slice(2,9);G.acks={};G.results=null;G.pending=null;G.active=0;
   newSim(G.traits);
   G.phase='lobby';G.nudges=[];G.buf=[];G.replay=null;
@@ -53,23 +63,26 @@ function nextRound(){
 }
 const roundLabel=()=>G.rounds===Infinity?`Demo round ${G.round}`:`Round ${G.round} of ${G.rounds}`;
 const reportHtml=()=>`${esc(cap(traitText(G.traits)))}`;
+const catchupText=()=>{const b=G.players.filter(p=>p.bonus>0);return b.length?'Catch-up power: '+b.map(p=>`${p.name} +${p.bonus}`).join(', ')+'.':''};
 
 // ---------- Pass-and-play dealing ----------
 let dealIdx=0,dealShown=false;
 function renderDeal(){
   const p=humans()[dealIdx];
   $('#dealStep').textContent=`${roundLabel()} · fate ${dealIdx+1} of ${humans().length}`;
+  $('#dealNameWrap').hidden=dealShown;if(!dealShown){const n=$('#dealName');n.value=/^Player \d$/.test(p.name)?'':p.name;n.placeholder=p.name}
   $('#dealWho').innerHTML=`${dot(p.color)}${dealShown?esc(p.name)+', your fate is':'Pass the screen to '+esc(p.name)}`;
   $('#dealFate').hidden=!dealShown;$('#dealFate').textContent=dealShown?p.fate.text:'';
   $('#dealBtn').textContent=!dealShown?'Show my fate':dealIdx<humans().length-1?'Hide it and pass on':'Hide it';
 }
+$('#dealShuffle').onclick=()=>{$('#dealName').value=godName()};
 $('#dealBtn').onclick=()=>{
-  if(!dealShown)dealShown=true;
+  if(!dealShown){const v=$('#dealName').value;if(cleanName(v))setName(G.players.indexOf(humans()[dealIdx]),v);dealShown=true}
   else{dealShown=false;dealIdx++;if(dealIdx>=humans().length){showReport();return}}
   renderDeal();
 };
 function showReport(){
-  $('#reportRound').textContent=roundLabel();$('#reportText').textContent=cap(traitText(G.traits));
+  $('#reportRound').textContent=roundLabel();$('#reportText').textContent=cap(traitText(G.traits))+(catchupText()?' '+catchupText():'');
   $('#reportScores').innerHTML=G.round>1?scoreChips():'';show('report');
 }
 $('#wakeBtnLocal').onclick=()=>startPlay();
@@ -91,6 +104,8 @@ function startPlay(){
   $('#log').innerHTML='';$('#banner').hidden=true;$('#replayTag').hidden=true;
   $('#stage').classList.toggle('tv',G.mode!=='local'||!humans().length);$('#exitBtn').hidden=G.mode!=='demo';
   NAR.last={};NAR.prev=new Map();
+  G.hunch=null;G.vote=null;G.hunchAt=[22,68,112];G.voteAt=[45,92];S.fogUntil=0;$('#hunch').hidden=true;$('#vote').hidden=true;$('#fogfx').classList.remove('on');
+  if(catchupText())later(600,()=>emitLog(catchupText(),false,'nudge'));
   G.players.forEach((p,i)=>{if(p.ai){p.nextAct=6+Math.random()*4;p.decoyed=false}});
   $('#pauseBtn').textContent='Pause';$('#pauseBtn').setAttribute('aria-pressed','false');
   $('#roundTag').textContent=roundLabel();
@@ -128,7 +143,7 @@ function narratorTick(){
   for(const c of S.creatures){if(!c.alive)continue;const p=NAR.prev.get(c.id)||{};
     const now={state:c.state,log:onLog(c.x,c.y),climbed:c.climbed,hidden:c.hidden,swim:c.swim};
     if(now.state!==p.state){const l=(LINES[c.kind]||{})[now.state];if(l)narrate(l,c.kind+now.state,c.kind==='rabbit'?14:9)}
-    if(now.log&&!p.log)narrate(`${NAME[c.kind]} is crossing the log!`,'log'+c.kind,10);
+    if(now.log&&!p.log&&c.kind!=='eagle')narrate(`${NAME[c.kind]} is crossing the log!`,'log'+c.kind,10);
     if(now.swim&&!p.swim)narrate(`Splash! ${NAME[c.kind].replace('A rabbit','a rabbit')} is in the water!`,'swim'+c.id,6);
     if(now.climbed&&!p.climbed&&c.state!=='sleep')narrate('The human scrambles up the tree!','climb',8);
     if(now.hidden&&!p.hidden&&c.state==='hide')narrate('A rabbit vanishes into its burrow.','hide',12);
@@ -136,6 +151,8 @@ function narratorTick(){
 }
 onEnd=()=>{
   G.endWall=performance.now();G.pending=null;G.phase='over';
+  if(G.hunch&&!G.hunch.done){if(G.hunch.open){G.hunch.done=true;$('#hunch').hidden=true}else resolveHunch(G.hunch.hit)}
+  if(G.vote&&!G.vote.done){G.vote.done=true;$('#vote').hidden=true}
   // a catch gets a slow-motion replay of its last six seconds before the result
   if(S.over.victim&&G.buf.length>20){const v=S.over.victim;G.replay={frames:G.buf.slice(-60),t0:G.endWall+1400,dur:6500,x:v.x,y:v.y}}
   else showBanner();
@@ -179,7 +196,7 @@ function usePower(pid,x,y,pi,remote){
   const r=applyNudge(pid,x,y,pi);
   if(!r.ok){if(!remote)setHint(r.msg);return r}
   G.nudges.push({pi,pid,kind,river:Math.abs(x-riverX(y))<10});
-  pl.tokens-=P.cost;pl.spent+=P.cost;if(!remote)G.pending=null;emitLog(r.msg,false,'nudge');renderRail();setHint();changed();
+  pl.tokens-=P.cost;pl.spent+=P.cost;if(pl.st){pl.st.spent+=P.cost;pl.st.nudges++}if(!remote)G.pending=null;emitLog(r.msg,false,'nudge');renderRail();setHint();changed();
   return{ok:true,msg:`${P.name} cast. ${r.msg}`};
 }
 cv.addEventListener('pointerdown',e=>{
@@ -251,7 +268,7 @@ function doReveal(){
   G.phase='reveal';
   const out=S.over.id;
   G.results=G.players.map((p,i)=>{const t=G.players[tgt(i)],fateTrue=p.fate.id===out,guessOk=!!p.guess&&p.guess===t.fate.id;
-    const pts=(fateTrue?3:0)+(guessOk?1:0);p.roundPts=pts;p.score+=pts;return{fateTrue,guessOk,pts}});
+    const pts=(fateTrue?3:0)+(guessOk?1:0);p.roundPts=pts;p.score+=pts;if(fateTrue)p.st.fates++;if(guessOk)p.st.guesses++;return{fateTrue,guessOk,pts}});
   const winners=G.players.filter(p=>p.fate.id===out);
   $('#revEyebrow').textContent=roundLabel()+' · the fates, unmasked';
   $('#revHead').textContent=OUTCOME[out];
@@ -272,10 +289,117 @@ function showFinal(){
   $('#finalHead').textContent=w.length===1?`${w[0].name} rules the island`:`A tie at the top`;
   $('#finalSub').textContent=w.length===1?`${top} ${top===1?'point':'points'} after ${G.round} ${G.round===1?'round':'rounds'}.`:`${w.map(p=>p.name).join(' and ')} share the night with ${top} points.`;
   $('#finalScores').innerHTML=G.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<span>${dot(p.color)}${esc(p.name)} ${p.score}</span>`).join('');
+  G.titles=awardTitles();
+  $('#finalTitles').innerHTML=G.titles.map(([i,t,why])=>`<div class="t"><b>${esc(t)}</b>${dot(G.players[i].color)}${esc(G.players[i].name)}<br><small>${esc(why)}</small></div>`).join('');
   show('final');
 }
 $('#againBtn').onclick=()=>startNight(G.mode);
 $('#tableBtn').onclick=()=>{G.mode='local';G.phase='setup';show('setup')};
+// ---------- End-of-night titles ----------
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const TITLES=[
+  {name:'Fate-Weaver',v:p=>p.st.fates,min:1,why:p=>`${plural(p.st.fates,'fate')} came true`},
+  {name:'The Seer',v:p=>p.st.guesses,min:1,why:p=>`read ${plural(p.st.guesses,'rival fate')}`},
+  {name:'Hunch Hound',v:p=>p.st.hunches,min:1,why:p=>`called ${plural(p.st.hunches,'quick hunch')}`},
+  {name:'Storm-Bringer',v:p=>p.st.spent,min:1,why:p=>`spent ${p.st.spent} power on ${plural(p.st.nudges,'nudge')}`},
+  {name:'The Quiet One',v:p=>-p.st.spent,min:-1e9,why:p=>`spent just ${p.st.spent} power all night`},
+];
+function awardTitles(){
+  const out=[],taken=new Set();
+  for(const T of TITLES){let best=-1,bv=-Infinity;
+    G.players.forEach((p,i)=>{if(taken.has(i))return;const v=T.v(p);if(v>=T.min&&v>bv){bv=v;best=i}});
+    if(best>=0){taken.add(best);out.push([best,T.name,T.why(G.players[best])])}}
+  return out;
+}
+
+// ---------- Quick hunches: free yes-or-no calls on the next 20 seconds ----------
+const HUNCHES=[
+  {q:'Will the eagle dive in the next 20 seconds?',ok:()=>!!one('eagle'),watch:()=>alive('eagle').some(e=>e.state==='dive'),yes:'The eagle dived!',no:'The eagle never dived.',p:()=>{const e=one('eagle');return e&&drive(e,'hunger')>35?0.65:0.3}},
+  {q:'Will anyone end up in the water in the next 20 seconds?',ok:()=>true,watch:()=>S.creatures.some(c=>c.alive&&c.swim),yes:'Splash! Someone got wet.',no:'Everyone stayed dry.',p:()=>0.35},
+  {q:'Will the human add a log to the raft in the next 20 seconds?',ok:()=>!!one('human')&&S.raftLogs<RAFT_GOAL-1,base:()=>S.raftLogs,watch:b=>S.raftLogs>b,yes:'Another log on the raft!',no:'No new logs on the raft.',p:()=>{const m=one('human');return m&&m.carrying?0.8:0.4}},
+  {q:'Will a rabbit eat a carrot in the next 20 seconds?',ok:()=>alive('rabbit').length>0,base:()=>S.carrotsEaten,watch:b=>S.carrotsEaten>b,yes:'Crunch! A carrot was eaten.',no:'No carrots were eaten.',p:()=>0.55},
+  {q:'Will anything cross the log bridge in the next 20 seconds?',ok:()=>true,watch:()=>S.creatures.some(c=>c.alive&&c.kind!=='eagle'&&onLog(c.x,c.y)),yes:'Someone crossed the log!',no:'Nobody used the log.',p:()=>0.45},
+  {q:'Will the boar charge in the next 20 seconds?',ok:()=>!!one('boar'),watch:()=>alive('boar').some(b=>b.state==='charge'),yes:'The boar charged!',no:'The boar kept its temper.',p:()=>{const b=one('boar');return b&&drive(b,'hunger')>45?0.6:0.25}},
+  {q:'Will a rabbit bolt into a burrow in the next 20 seconds?',ok:()=>alive('rabbit').some(r=>!r.hidden),base:()=>new Set(alive('rabbit').filter(r=>r.hidden).map(r=>r.id)),watch:b=>alive('rabbit').some(r=>r.hidden&&!b.has(r.id)),yes:'A rabbit dived for cover!',no:'The rabbits stayed out.',p:()=>0.4},
+];
+const HUNCH_OPEN=9,HUNCH_WATCH=20;
+let hunchKey='';
+function startHunch(){
+  const pool=HUNCHES.filter(x=>x.ok());if(!pool.length)return;const x=pool[Math.floor(Math.random()*pool.length)];
+  G.hunch={x,id:Math.random().toString(36).slice(2,8),open:true,t0:S.t,close:S.t+HUNCH_OPEN,end:S.t+HUNCH_OPEN+HUNCH_WATCH,ans:{},hit:false,base:null,done:false};
+  G.players.forEach((p,i)=>{if(p.ai)G.hunch['ai'+i]=S.t+1+Math.random()*6});
+  hunchKey='';emitLog('Quick hunch: '+x.q,false,'nudge');
+}
+function answerHunch(pi,id,a){const H=G.hunch;if(!H||!H.open||H.id!==id||!G.players[pi]||G.players[pi].ai)return false;H.ans[pi]=a?1:0;hunchKey='';return true}
+function resolveHunch(res){
+  const H=G.hunch;if(!H||H.done)return;H.done=true;H.res=res?1:0;
+  const right=G.players.filter((p,i)=>H.ans[i]===H.res);
+  for(const p of right){p.score+=1;p.st.hunches++}
+  emitLog(`${res?H.x.yes:H.x.no} ${right.length?right.map(p=>p.name).join(', ')+' called it: +1.':'Nobody called it.'}`,false,'nudge');
+  hunchKey='';renderRail();later(3500,()=>{if(G.hunch===H){$('#hunch').hidden=true;G.hunch=null}});
+}
+function hunchTick(){
+  const H=G.hunch;
+  if(!H){if(G.hunchAt.length&&S.t>=G.hunchAt[0]){G.hunchAt.shift();if(!G.vote||G.vote.done)startHunch()}return}
+  if(H.done)return;
+  G.players.forEach((p,i)=>{if(p.ai&&H.open&&H.ans[i]==null&&S.t>=H['ai'+i])H.ans[i]=Math.random()<H.x.p()?1:0});
+  if(H.open&&S.t>=H.close){H.open=false;H.base=H.x.base?H.x.base():null;hunchKey=''}
+  if(!H.open){if(H.x.watch(H.base))resolveHunch(true);else if(S.t>=H.end)resolveHunch(false)}
+}
+function renderHunch(){
+  const H=G.hunch,el=$('#hunch');if(!H){el.hidden=true;return}
+  el.hidden=false;
+  const left=H.done?0:H.open?H.close-S.t:H.end-S.t,frac=H.done?0:H.open?left/HUNCH_OPEN:left/HUNCH_WATCH;
+  const key=[H.id,H.open,H.done,JSON.stringify(H.ans)].join('|');
+  if(key!==hunchKey){hunchKey=key;
+    const phones=G.mode==='phones';
+    const rows=G.players.map((p,i)=>{const a=H.ans[i];
+      if(H.done)return `<span class="hrow">${dot(p.color)}${esc(p.name)} ${a==null?'—':(a?'yes':'no')}${a===H.res?' ✓':''}</span>`;
+      if(!H.open||phones||p.ai)return `<span class="hrow done">${dot(p.color)}${esc(p.name)} ${a==null?'…':(phones||!H.open?'✓':(a?'yes':'no'))}</span>`;
+      return `<span class="hrow">${dot(p.color)}${esc(p.name)}<button data-i="${i}" data-a="1" aria-pressed="${a===1}">Yes</button><button data-i="${i}" data-a="0" aria-pressed="${a===0}">No</button></span>`}).join('');
+    el.innerHTML=`<span class="tag">${H.done?'Quick hunch result':H.open?'Quick hunch · free · +1 if right':'Watching…'}</span><h3>${esc(H.done?(H.res?H.x.yes:H.x.no):H.x.q)}</h3>`+
+      `<div class="bar"><i></i></div>`+(H.open&&phones?'<small>Answer on your phone</small>':'')+`<div class="hrows">${rows}</div>`;
+    for(const b of el.querySelectorAll('button'))b.onclick=()=>{answerHunch(+b.dataset.i,H.id,b.dataset.a==='1')};
+  }
+  const bar=el.querySelector('.bar i');if(bar)bar.style.width=Math.max(0,frac*100)+'%';
+}
+
+// ---------- Audience votes: spectators pick a wild event ----------
+const WILD=[
+  {id:'shower',name:'Carrot shower',desc:'Three carrots pop up',go(){for(let i=0;i<3;i++)S.carrots.push(landPoint(0.15,0.6,[...S.burrows],4))}},
+  {id:'fog',name:'Sea fog',desc:'Nobody sees far for 15 s',go(){S.fogUntil=S.t+15}},
+  {id:'heat',name:'Heatwave',desc:'Everyone gets thirsty',go(){for(const c of S.creatures)if(c.kind==='human'||c.kind==='fox')c.thirst=Math.min(100,c.thirst+40)}},
+  {id:'gust',name:'Freak gust',desc:'A gale hits somewhere random',go(){const p=landPoint(0.05,1);S.gales.push({x:p.x,y:p.y,r:18,power:17,t:0,dur:2.5})}},
+  {id:'siesta',name:'Lazy afternoon',desc:'Every creature feels full',go(){for(const c of S.creatures)c.hunger=Math.max(0,c.hunger-30)}},
+  {id:'peckish',name:'Hungry hour',desc:'Every creature feels peckish',go(){for(const c of S.creatures)c.hunger=Math.min(100,c.hunger+25)}},
+];
+const VOTE_OPEN=11;let voteKey='';
+function startVote(){
+  const opts=shuffle(WILD.slice()).slice(0,3);
+  G.vote={id:Math.random().toString(36).slice(2,8),opts,counts:[0,0,0],voters:new Map(),close:S.t+VOTE_OPEN,done:false,fake:G.mode==='demo'?3+Math.floor(Math.random()*9):0,bias:[Math.random(),Math.random(),Math.random()]};
+  voteKey='';emitLog('The audience is voting on a wild event…',false,'nudge');
+}
+function castVote(who,id,o){const V=G.vote;if(!V||V.done||V.id!==id||!(o>=0&&o<3))return false;const prev=V.voters.get(who);if(prev!=null)V.counts[prev]--;V.voters.set(who,o);V.counts[o]++;voteKey='';return true}
+function voteTick(){
+  const V=G.vote;
+  if(!V){if(G.voteAt.length&&S.t>=G.voteAt[0]){G.voteAt.shift();const aud=G.mode==='demo'||(G.mode==='phones'&&NET.audience()>0);if(aud&&(!G.hunch||G.hunch.done))startVote()}return}
+  if(V.done)return;
+  if(V.fake&&Math.random()<0.05){V.fake--;const r=Math.random()*(V.bias[0]+V.bias[1]+V.bias[2]);castVote('sim'+Math.random(),V.id,r<V.bias[0]?0:r<V.bias[0]+V.bias[1]?1:2)}
+  if(S.t>=V.close){V.done=true;const top=Math.max(...V.counts),w=[0,1,2].filter(i=>V.counts[i]===top),wi=w[Math.floor(Math.random()*w.length)],W=V.opts[wi];V.win=wi;
+    if(top>0){W.go();emitLog(`The audience chose ${W.name}: ${W.desc.toLowerCase()}.`,true)}else emitLog('Nobody voted. The island carries on.',false,'nar');
+    voteKey='';later(3500,()=>{if(G.vote===V){$('#vote').hidden=true;G.vote=null}})}
+}
+function renderVote(){
+  const V=G.vote,el=$('#vote');if(!V){el.hidden=true;return}el.hidden=false;
+  const key=[V.id,V.done,V.counts.join()].join('|');
+  if(key!==voteKey){voteKey=key;
+    el.innerHTML=`<span class="tag">${V.done?'The audience has spoken':'Audience vote · wild event'}</span><div class="bar"><i></i></div><div class="vopts">`+
+      V.opts.map((o,i)=>`<div class="vopt${V.done&&V.win===i?' win':''}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small><span class="n">${V.counts[i]}</span></div>`).join('')+'</div>'+
+      (V.done?'':G.mode==='demo'?'<small>A pretend audience is voting</small>':'<small>Audience: vote on your phone</small>')}
+  const bar=el.querySelector('.bar i');if(bar)bar.style.width=(V.done?0:Math.max(0,(V.close-S.t)/VOTE_OPEN*100))+'%';
+}
+function eventsTick(){hunchTick();voteTick()}
+
 function stopDemo(){clearLater();G.mode='local';G.phase='setup';G.rounds=+(document.querySelector('#roundSeg [aria-pressed="true"]')||{dataset:{r:3}}).dataset.r;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});show('setup')}
 $('#exitBtn').onclick=()=>stopDemo();
 $('#fsBtn').onclick=()=>{const el=document.documentElement;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(el.requestFullscreen)el.requestFullscreen().catch(()=>setHint('This browser would not go full screen.'))};
@@ -389,11 +513,13 @@ function frame(now){
     if(!S.over){
       if(S.t-lastNar>=0.25||S.t<lastNar){lastNar=S.t;narratorTick()}
       if(S.t-lastBuf>=0.1||S.t<lastBuf){lastBuf=S.t;G.buf.push(viewModel());if(G.buf.length>90)G.buf.shift()}
-      G.players.forEach((p,i)=>{if(p.ai&&S.t>=p.nextAct){p.nextAct=S.t+(p.ai==='daredevil'?1.4:2.2)+Math.random()*2;aiAct(i)}})}
+      G.players.forEach((p,i)=>{if(p.ai&&S.t>=p.nextAct){p.nextAct=S.t+(p.ai==='daredevil'?1.4:2.2)+Math.random()*2;aiAct(i)}});
+      eventsTick()}
     if(!!S.flood!==lastFlood){lastFlood=!!S.flood;renderRail()}
     if(!duskWarned&&dusk()>0.05){duskWarned=true;toast('The sun is setting. Rabbits will soon head for their burrows.',4000);emitLog('The sun begins to set.')}}
   else acc=0;
   if(playing){
+    $('#fogfx').classList.toggle('on',S.fogUntil>S.t&&!S.over);renderHunch();renderVote();
     stepCam(now);
     let vm=viewModel();
     const R=G.replay;
@@ -412,4 +538,4 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 if(!IS_CTRL)requestAnimationFrame(frame);
-window.GAME={G,show,startNight,nextRound,startPlay,startGuess,doReveal,showFinal,usePower,renderGuessWait,roundLabel,scoreChips,tgt,guessOptions,dot,esc,fmt,spawnReaction,REACTIONS,humans,stopDemo};
+window.GAME={G,show,startNight,nextRound,startPlay,startGuess,doReveal,showFinal,usePower,renderGuessWait,roundLabel,scoreChips,tgt,guessOptions,dot,esc,fmt,spawnReaction,REACTIONS,humans,stopDemo,setName,godName,cleanName,answerHunch,castVote,catchupText,WILD};

@@ -1,11 +1,11 @@
-// Isle of Whims v4 — phones as controllers over PeerJS. The shared screen runs the game; phones connect straight to it.
+// Isle of Whims v5 — phones as controllers over PeerJS. The shared screen runs the game; phones connect straight to it.
 const BASE=location.origin+location.pathname;
 const PEER_OPTS=Object.assign({debug:0},window.PEER_OPTS||{});
 const idFor=code=>'isleofwhims2-'+code;
 const hasPeer=typeof Peer!=='undefined';
-const ctrlMatch=/^#([a-z0-9]{6})-([1-5])$/.exec(location.hash);
+const ctrlMatch=/^#([a-z0-9]{6})-([1-5]|a)$/.exec(location.hash);
 function safeSend(conn,obj){try{if(conn&&conn.open)conn.send(obj)}catch(e){}}
-window.NET={push(){},showLobby(){}};
+window.NET={push(){},showLobby(){},audience(){return 0}};
 
 if(!ctrlMatch){
   // ===== HOST (the shared screen) =====
@@ -43,12 +43,13 @@ if(!ctrlMatch){
   $('#lobbyBack').onclick=()=>{G.mode='local';G.phase='setup';GAME.show('setup')};
   NET.showLobby=()=>{
     $('#lobbyRound').textContent='Play with phones · '+GAME.roundLabel();
-    $('#lobbyReport').innerHTML=`<b>Tonight:</b> ${GAME.esc(traitText(G.traits))}`+(G.round>1?`<br><span class="small">Scores: ${G.players.map(p=>GAME.esc(p.name)+' '+p.score).join(' · ')}</span>`:'');
+    $('#lobbyReport').innerHTML=`<b>Tonight:</b> ${GAME.esc(traitText(G.traits))}`+(GAME.catchupText()?`<br><span class="small">${GAME.esc(GAME.catchupText())}</span>`:'')+(G.round>1?`<br><span class="small">Scores: ${G.players.map(p=>GAME.esc(p.name)+' '+p.score).join(' · ')}</span>`:'');
     drawQRs(false);GAME.show('lobby');renderLobby();
   };
   function drawQRs(force){
-    if(!force&&qrCode===code&&qrN===G.players.length)return;
-    qrCode=code;qrN=G.players.length;
+    const nk=G.players.map(p=>p.name).join('|');
+    if(!force&&qrCode===code&&qrN===nk)return;
+    qrCode=code;qrN=nk;
     const box=$('#qrs');box.innerHTML='';
     G.players.forEach((p,i)=>{
       if(p.ai)return;
@@ -60,15 +61,30 @@ if(!ctrlMatch){
       catch(e){card.querySelector('.qr').hidden=true}
       box.append(card);
     });
+    // anyone else can watch on their phone, react and vote on wild events
+    const url=`${BASE}#${code}-a`,card=document.createElement('div');card.className='qcard aud';
+    card.innerHTML=`<p class="who" style="font-size:18px">👀 Audience</p><div class="qr"></div><p class="qstat" id="audStat">Anyone can join</p><p class="qlink"></p>`;
+    card.querySelector('.qlink').textContent=url;
+    try{const q=qrcode(0,'M');q.addData(url);q.make();card.querySelector('.qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){card.querySelector('.qr').hidden=true}
+    box.append(card);renderLobby();
   }
+  NET.audience=()=>{let n=0;for(const v of conns.values())if(v.aud)n++;return n};
   function renderLobby(){
     const on=new Set();for(const v of conns.values())if(v.p>=0)on.add(v.p);
-    for(const el of document.querySelectorAll('.qstat')){const i=+el.dataset.p,c=on.has(i);el.textContent=c?'Phone connected':'Waiting for phone';el.classList.toggle('on',c)}
+    for(const el of document.querySelectorAll('.qstat[data-p]')){const i=+el.dataset.p,c=on.has(i);el.textContent=c?'Phone connected':'Waiting for phone';el.classList.toggle('on',c)}
+    const a=NET.audience(),as=$('#audStat');if(as){as.textContent=a?`${a} watching`:'Anyone can join';as.classList.toggle('on',a>0)}
+    if(!$('#lobby').hidden){const nk=G.players.map(p=>p.name).join('|');if(qrN!==nk)drawQRs(false)}
   }
   function onData(conn,d){
     if(!d||typeof d!=='object')return;
     const rec=conns.get(conn);if(!rec)return;
-    if(d.t==='hi'&&Number.isInteger(d.p)&&d.p>=0&&d.p<5){rec.p=d.p;renderLobby();safeSend(conn,{t:'st',g:state()});return}
+    if(d.t==='hi'&&d.aud){rec.aud=true;rec.id=Math.random().toString(36).slice(2,9);renderLobby();rec.last='';push(true);return}
+    if(d.t==='hi'&&Number.isInteger(d.p)&&d.p>=0&&d.p<5){rec.p=d.p;if(d.n)GAME.setName(d.p,d.n);renderLobby();rec.last='';push(true);return}
+    if(d.t==='vote'&&rec.aud){if(GAME.castVote(rec.id,d.id,+d.o))push(true);return}
+    if(d.t==='react'&&rec.aud){const t=performance.now();if(t-(rec.lastReact||0)<900)return;rec.lastReact=t;GAME.spawnReaction(d.e,'#ffffff');return}
+    if(rec.aud)return;
+    if(d.t==='name'){if(GAME.setName(rec.p,d.n)){renderLobby();push(true)}return}
+    if(d.t==='hunch'){if(GAME.answerHunch(rec.p,d.id,!!d.a))push(true);return}
     if(d.t==='act')take(rec.p,d.a);
     if(d.t==='guess')takeGuess(rec.p,d);
     if(d.t==='react'){const t=performance.now();if(t-(rec.lastReact||0)<600)return;rec.lastReact=t;
@@ -98,10 +114,15 @@ if(!ctrlMatch){
     G.players[pi].guess=d.f;GAME.renderGuessWait();push(true);
     if(G.players.every(p=>p.ai||p.guess))setTimeout(()=>{if(G.phase==='guess')GAME.doReveal()},1200);
   }
-  function state(){
-    const ph=G.phase;
+  // Each phone gets its own view: its own secret fate only, until the reveal
+  function state(view){
+    const ph=G.phase,open=ph==='reveal'||ph==='final';
     const g={r:G.roundId,ph,round:G.round,rounds:G.rounds,n:G.players.length,tr:G.traits?traitText(G.traits):'',
-      pl:G.players.map(p=>[p.fate?p.fate.id:'',p.tokens,p.score,p.guess?1:0,p.ai?1:0]),nm:G.players.map(p=>p.name),ack:G.acks};
+      pl:G.players.map((p,i)=>[p.fate&&(open||i===view)?p.fate.id:'',p.tokens,p.score,p.guess?1:0,p.ai?1:0]),nm:G.players.map(p=>p.name),ack:view>=0?{['p'+view]:G.acks['p'+view]}:{}};
+    const H=G.hunch;if(H&&!H.done&&ph==='play')g.hu={id:H.id,q:H.x.q,open:H.open?1:0,mine:H.ans[view]};
+    if(H&&H.done&&ph==='play')g.hu={id:H.id,q:H.res?H.x.yes:H.x.no,open:0,done:1,ok:H.ans[view]===H.res?1:0};
+    const V=G.vote;if(V&&ph==='play')g.vo={id:V.id,o:V.opts.map((o,i)=>[o.name,o.desc,V.counts[i]]),open:V.done?0:1,win:V.done?V.win:-1};
+    if(ph==='final'&&G.titles)g.ti=G.titles;
     if(S&&(ph==='play'||ph==='over'))g.vm=viewModel();
     if(S&&S.over&&ph!=='lobby')g.out=S.over.id;
     if((ph==='reveal'||ph==='final')&&G.results)g.res=G.players.map((p,i)=>[p.guess||'',G.results[i].pts,G.results[i].fateTrue?1:0,G.results[i].guessOk?1:0]);
@@ -109,20 +130,28 @@ if(!ctrlMatch){
   }
   function push(force){
     if(G.mode!=='phones'||!conns.size)return;
-    const msg={t:'st',g:state()},s=JSON.stringify(msg);
-    if(!force&&s===lastSent)return;lastSent=s;
-    for(const [c,v] of conns)if(v.p>=0)safeSend(c,msg);
+    for(const [c,v] of conns){if(v.p<0&&!v.aud)continue;
+      const msg={t:'st',g:state(v.aud?-1:v.p),aud:v.aud?1:0},s=JSON.stringify(msg);
+      if(!force&&s===v.last)continue;v.last=s;safeSend(c,msg)}
   }
   NET.push=push;
   setInterval(()=>push(false),125);
-  setInterval(()=>{lastSent=''},2000);
+  setInterval(()=>{for(const v of conns.values())v.last=''},2000);
 }else{
   // ===== PHONE CONTROLLER =====
-  const code=ctrlMatch[1],pi=+ctrlMatch[2]-1;
+  const code=ctrlMatch[1],aud=ctrlMatch[2]==='a',pi=aud?-1:+ctrlMatch[2]-1;
+  let myName='';try{myName=localStorage.getItem('iow-name')||''}catch(e){}
+  let nameSaved=false,hunchId='',voteId='',myVote=-1;
   let peer=null,conn=null,st=null,fateShown=false,cPending=null,myAct=null,lastRound='',retry=null,linked=false,missing=false,myGuess=null;
   let vmPrev=null,vmCur=null,vmAt=0;
   const ccv=$('#ccv'),cctx=ccv.getContext('2d');
-  $('#cWho').innerHTML=`${GAME.dot(PCOL[pi])}Player ${pi+1}`;
+  $('#cWho').innerHTML=aud?'👀 Audience':`${GAME.dot(PCOL[pi])}Player ${pi+1}`;
+  if(aud){$('#cFate').hidden=true;$('#cPlay').hidden=true}
+  $('#cNameIn').value=myName;
+  $('#cNameShuffle').onclick=()=>{$('#cNameIn').value=GAME.godName()};
+  $('#cNameSave').onclick=()=>{const n=GAME.cleanName($('#cNameIn').value);if(!n)return;myName=n;try{localStorage.setItem('iow-name',n)}catch(e){}nameSaved=true;safeSend(conn,{t:'name',n});renderCtrl()};
+  for(const b of document.querySelectorAll('#cHunch .yesno button'))b.onclick=()=>{if(!st||!st.hu||!st.hu.open)return;safeSend(conn,{t:'hunch',id:st.hu.id,a:+b.dataset.a});
+    for(const o of document.querySelectorAll('#cHunch .yesno button'))o.setAttribute('aria-pressed',o===b);$('#cHunchNote').textContent='Locked in. Watch the TV.'};
   GAME.show('ctrl');
   $('#cFate').onclick=()=>{fateShown=!fateShown;renderCtrl()};
   const cHint=(t,cls='')=>{const e=$('#cHint');e.textContent=t;e.className='hint'+(cls?' '+cls:'')};
@@ -146,7 +175,7 @@ if(!ctrlMatch){
     if(conn&&conn.open)return;
     if(!missing)setStatus('Connecting to the island…');
     conn=peer.connect(idFor(code),{serialization:'json',reliable:true});
-    conn.on('open',()=>{linked=true;missing=false;safeSend(conn,{t:'hi',p:pi});renderCtrl()});
+    conn.on('open',()=>{linked=true;missing=false;safeSend(conn,aud?{t:'hi',aud:1}:{t:'hi',p:pi,n:myName||undefined});if(myName)nameSaved=true;renderCtrl()});
     conn.on('data',d=>{
       if(!d||d.t!=='st'||!d.g)return;
       st=d.g;
@@ -169,7 +198,8 @@ if(!ctrlMatch){
   function renderCtrl(){
     const m=me(),ph=st?st.ph:'';
     let status;
-    if(!linked)status=missing?'Can’t find this island. Check the main screen is still open, or scan the code again.':'Connecting to the island…';
+    if(aud){status=!linked?'Connecting to the island…':ph==='play'?(st.vo&&st.vo.open?'Vote now!':'Watching. React with the buttons below; wild-event votes pop up here.'):ph==='lobby'||ph==='setup'||!ph?'You’re in the audience. Wait for the island to wake.':`What happened: ${OUTCOME[st.out]||''}`}
+    else if(!linked)status=missing?'Can’t find this island. Check the main screen is still open, or scan the code again.':'Connecting to the island…';
     else if(!st||ph==='setup')status='Connected. Waiting for the main screen.';
     else if(!m)status=`This night has ${st.n} gods. Ask the host to add more players.`;
     else if(ph==='lobby')status=`Round ${st.round} of ${st.rounds}. Read your fate, keep it secret, and wait for the island to wake.`;
@@ -181,6 +211,19 @@ if(!ctrlMatch){
     setStatus(status);
     $('#cTok').innerHTML=m?`${ph==='play'||ph==='lobby'?m[1]+' power<br>':''}${m[2]} pts`:'';
     const nameOf=k=>st&&st.nm&&st.nm[k]?st.nm[k]:'Player '+(k+1);
+    if(!aud&&st&&st.nm&&st.nm[pi])$('#cWho').innerHTML=`${GAME.dot(PCOL[pi])}${GAME.esc(st.nm[pi])}`;
+    $('#cName').hidden=aud||!(linked&&m&&ph==='lobby'&&!nameSaved);
+    // quick hunch
+    const hu=st&&st.hu;$('#cHunch').hidden=aud||!(m&&hu&&(hu.open||hu.done));
+    if(hu&&hu.id!==hunchId){hunchId=hu.id;for(const o of document.querySelectorAll('#cHunch .yesno button'))o.setAttribute('aria-pressed','false');$('#cHunchNote').textContent='Free to answer. +1 point if you are right.'}
+    if(hu){$('#cHunchQ').textContent=(hu.done?'Hunch: ':'Quick hunch: ')+hu.q;for(const o of document.querySelectorAll('#cHunch .yesno button'))o.disabled=!hu.open;
+      if(hu.done)$('#cHunchNote').textContent=hu.ok?'You called it: +1 point!':'Not this time.';else if(!hu.open)$('#cHunchNote').textContent=hu.mine==null?'Too late for this one.':'Locked in. Watch the TV.'}
+    // audience vote
+    const vo=st&&st.vo;$('#cVote').hidden=!(aud&&vo);
+    if(aud&&vo){if(vo.id!==voteId){voteId=vo.id;myVote=-1}
+      const box=$('#cVoteOpts');box.innerHTML='';vo.o.forEach(([n,dsc,cnt],i)=>{const b=document.createElement('button');b.innerHTML=`<b>${GAME.esc(n)}</b> · ${GAME.esc(dsc)} <span class="small">(${cnt})</span>`;
+        b.setAttribute('aria-pressed',myVote===i||vo.win===i);b.disabled=!vo.open;b.onclick=()=>{myVote=i;safeSend(conn,{t:'vote',id:vo.id,o:i})};box.append(b)});
+      $('#cVoteNote').textContent=vo.open?'Pick one. You can change your mind until the timer runs out.':vo.win>=0?`The audience chose ${vo.o[vo.win][0]}.`:''}
     $('#cReport').hidden=!(st&&st.tr&&ph==='lobby');if(st)$('#cReport').innerHTML=`<b>Tonight:</b> ${GAME.esc(st.tr)}`;
     const done=ph==='reveal'||ph==='final'||ph==='guess'||ph==='over';
     $('#cFateLabel').textContent=done?'Your fate was':'Your secret fate';
@@ -204,12 +247,14 @@ if(!ctrlMatch){
         `<p>Your guess for ${GAME.esc(nameOf(t))}: ${r[0]?GAME.esc(FATE_TEXT[r[0]]):'none'} ${r[3]?'<span class="yes">correct, +1</span>':'<span class="no">wrong</span>'}</p>`+
         `<p class="small">Their fate was: ${GAME.esc(FATE_TEXT[tf]||'?')}</p>`+
         `<p><b>This round: ${r[1]} · Total: ${m[2]}</b></p>`+
-        (ph==='final'?`<p>Scores: ${st.pl.map((p,i)=>GAME.esc(nameOf(i))+' '+p[2]).join(' · ')}</p>`:'');}
+        (ph==='final'?`<p>Scores: ${st.pl.map((p,i)=>GAME.esc(nameOf(i))+' '+p[2]).join(' · ')}</p>`+(st.ti?st.ti.map(([i,t,w])=>`<p><b>${GAME.esc(t)}</b>: ${GAME.esc(nameOf(i))} <span class="small">(${GAME.esc(w)})</span></p>`).join(''):''):'');}
+    if(ph==='final'&&!showRes&&st.ti&&m){$('#cResult').hidden=false;$('#cResult').innerHTML='<h2>Final scores</h2>'+`<p>Scores: ${st.pl.map((p,i)=>GAME.esc(nameOf(i))+' '+p[2]).join(' · ')}</p>`+st.ti.map(([i,t,w])=>`<p><b>${GAME.esc(t)}</b>: ${GAME.esc(nameOf(i))} <span class="small">(${GAME.esc(w)})</span></p>`).join('')}
     lastPh=ph;
     // Player 1 runs the night from their phone
     const hostLabel={lobby:'Wake the island',over:'Guess the fates',guess:'Reveal the fates',reveal:st&&st.round>=st.rounds?'Final scores':'Next round',final:'New game night'}[ph];
     $('#cHost').hidden=!(pi===0&&linked&&hostLabel);if(hostLabel)$('#cHostBtn').textContent=hostLabel;
-    $('#cReact').hidden=!(linked&&m&&['play','over','guess','reveal'].includes(ph));
+    $('#cReact').hidden=!(linked&&(m||aud)&&['play','over','guess','reveal'].includes(ph));
+    if(aud){$('#cPlay').hidden=true;$('#cFate').hidden=true;return}
     // nudges
     const live=!!(linked&&m&&ph==='play'&&st.vm);
     const key=[live,m&&m[1],cPending,st&&st.vm&&st.vm.fl].join('|');
