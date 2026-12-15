@@ -234,3 +234,23 @@ canvas.aiming{cursor:crosshair}
 .hunchp .yesno{display:flex;gap:10px}.hunchp .yesno button{flex:1;font:inherit;font-size:20px;font-weight:700;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel-2);color:inherit}
 .hunchp .yesno button[aria-pressed="true"]{background:#f3b443;color:#1b1410;border-color:#f3b443}
 .qcard.aud{border-style:dashed}
+
+/* ---------- v5.1: a calmer screen. Overlays sit at the edges and let the island show through ---------- */
+.hud-clock,.hudbtn,.gods .chip{background:rgba(6,24,30,.42);backdrop-filter:none}
+.feed{max-height:38vh;width:min(22em,30vw)}
+.feed li{background:rgba(6,24,30,.4);backdrop-filter:none;font-size:.86em;padding:.38em .65em}
+.feed li.big{background:rgba(243,180,67,.78)}
+.hunchcard,.votecard{left:auto;right:var(--gut);transform:none;top:calc(var(--gut) + 3.2em);min-width:0;width:min(22em,30vw);max-width:none;
+  background:rgba(6,24,30,.45);backdrop-filter:none;border-color:rgba(243,180,67,.4);box-shadow:none;padding:.55em .8em;font-size:calc(var(--hud)*.88);text-align:left}
+.hunchcard h3,.votecard h3{font-size:1em;font-weight:700}.hrows{justify-content:flex-start}
+.vopts{flex-direction:column;gap:.3em}.vopt{display:flex;align-items:baseline;gap:.5em;min-width:0;padding:.3em .55em;background:rgba(255,255,255,.05)}
+.vopt b{display:inline;flex:none}.vopt small{display:inline;flex:1}.vopt .n{font-size:1.05em;margin-left:auto}
+.stagefs .toast{left:var(--gut);transform:none;top:calc(var(--gut) + 5.6em);max-width:min(26em,34vw);font-size:.85em;text-align:left;background:rgba(6,24,30,.45);backdrop-filter:none}
+.stagefs .banner{top:auto;bottom:calc(var(--gut) + 4.6em);transform:translateX(-50%);background:rgba(6,24,30,.6);backdrop-filter:none;padding:.7em 1.2em;max-width:min(30em,46vw)}
+.stagefs .banner p{font-size:1.25em}
+@media (max-width:760px){.hunchcard,.votecard{width:auto;left:var(--gut)}.stagefs .toast{max-width:none;right:var(--gut)}}
+.gods{max-width:min(62%,60em);gap:.35em}
+.gods .chip{font-size:.74em;padding:.3em .7em .3em .5em;gap:.45em;align-items:center}
+.gods .chip>span{text-align:left;line-height:1.15}
+.gods .chip small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:15em;font-size:.82em}
+.gods .chip em{font-size:.9em;white-space:nowrap}

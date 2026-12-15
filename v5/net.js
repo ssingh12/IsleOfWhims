@@ -229,7 +229,7 @@ if(!ctrlMatch){
     $('#cFateLabel').textContent=done?'Your fate was':'Your secret fate';
     $('#cFateText').textContent=!m||!m[0]?'—':fateShown||done?(FATE_TEXT[m[0]]||'?'):'Tap to show';
     $('#cPlay').hidden=!(ph==='play'||ph==='over');
-    $('#cClock').textContent=st&&st.vm&&ph==='play'?`${GAME.fmt(st.vm.t)} until nightfall`:'';
+    $('#cClock').textContent=st&&st.vm&&ph==='play'?`${GAME.fmt(st.vm.t/PACE)} until nightfall`:'';
     // guessing
     $('#cGuess').hidden=ph!=='guess'||!m;
     if(ph==='guess'&&m&&lastPh!=='guess'){

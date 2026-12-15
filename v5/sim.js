@@ -15,6 +15,8 @@ const FATES=[
 const OUTCOME={fox_rabbit:'The fox caught a rabbit.',croc_human:'The crocodile caught the human.',croc_fox:'The crocodile caught the fox.',
   croc_rabbit:'The crocodile caught a rabbit.',carrots:'The rabbits ate their eighth carrot.',peace:'Night fell. Nobody was caught.',
   eagle_rabbit:'The eagle caught a rabbit.',boar_tree:'The boar chased the human up the tree.',raft:'The human finished the raft and sailed away.'};
+// PACE: island seconds per real second at normal speed. 0.5 makes a 150-island-second day last 5 real minutes.
+const PACE=0.5;
 const DAY=150, CARROT_GOAL=8, RAFT_GOAL=4, CROC_REACH=0.1, CROC_LUNGE=0.22;
 const KIND={
   rabbit:{sight:23,walk:6,sprint:14,stam:5,hungerRate:1.1,name:'a rabbit',size:3.4},
@@ -219,6 +221,8 @@ function pickWander(c){
   return{...SIDE_CENTRE[sideOf(c.x,c.y)]};
 }
 function wander(c,state){
+  if(S.t<(c.lingerUntil||0)){halt(c,state);return}
+  if(c.wx!=null&&Math.hypot(c.wx-c.x,c.wy-c.y)<2&&c.kind!=='eagle'&&Math.random()<0.7){c.lingerUntil=S.t+rand(c.kind==='croc'?5:3,c.kind==='croc'?10:7);c.wtime=0;halt(c,state);return}
   const e=H(c.wx,c.wy)-S.sea,ok=c.kind==='croc'?e<0:e>0.05;
   if(!ok||S.t>c.wtime||Math.hypot(c.wx-c.x,c.wy-c.y)<2){const p=pickWander(c);c.wx=p.x;c.wy=p.y;c.wtime=S.t+rand(6,10)}
   goTo(c,c.wx,c.wy,false);c.state=state;

@@ -121,10 +121,10 @@ function toast(t,ms){const e=$('#toast');e.textContent=t;e.hidden=false;e.style.
 // The commentary feed: newest line at the bottom, older ones scroll up and fade
 emitLog=(t,big,type)=>{
   const li=document.createElement('li');li.className=big?'big':(type||'');
-  const tm=document.createElement('time');tm.textContent=fmt(S?S.t:0);
+  const tm=document.createElement('time');tm.textContent=fmt(S?S.t/PACE:0);
   const sp=document.createElement('span');sp.textContent=t;
   li.append(tm,sp);const log=$('#log');log.append(li);
-  while(log.children.length>14)log.firstChild.remove();
+  while(log.children.length>8)log.firstChild.remove();
 };
 // ---------- The narrator: watches the island and calls what matters ----------
 const NAR={last:{},prev:new Map()};
@@ -154,7 +154,7 @@ onEnd=()=>{
   if(G.hunch&&!G.hunch.done){if(G.hunch.open){G.hunch.done=true;$('#hunch').hidden=true}else resolveHunch(G.hunch.hit)}
   if(G.vote&&!G.vote.done){G.vote.done=true;$('#vote').hidden=true}
   // a catch gets a slow-motion replay of its last six seconds before the result
-  if(S.over.victim&&G.buf.length>20){const v=S.over.victim;G.replay={frames:G.buf.slice(-60),t0:G.endWall+1400,dur:6500,x:v.x,y:v.y}}
+  if(S.over.victim&&G.buf.length>20){const v=S.over.victim;G.replay={frames:G.buf.slice(-40),t0:G.endWall+1400,dur:11000,x:v.x,y:v.y}}
   else showBanner();
   for(const p of G.players)if(p.ai&&Math.random()<0.8)later(400+Math.random()*1800,()=>spawnReaction(['😱','😮','👏','🔥','😂'][Math.floor(Math.random()*5)],p.color));
   renderRail();setHint();changed();
@@ -322,13 +322,13 @@ const HUNCHES=[
   {q:'Will the boar charge in the next 20 seconds?',ok:()=>!!one('boar'),watch:()=>alive('boar').some(b=>b.state==='charge'),yes:'The boar charged!',no:'The boar kept its temper.',p:()=>{const b=one('boar');return b&&drive(b,'hunger')>45?0.6:0.25}},
   {q:'Will a rabbit bolt into a burrow in the next 20 seconds?',ok:()=>alive('rabbit').some(r=>!r.hidden),base:()=>new Set(alive('rabbit').filter(r=>r.hidden).map(r=>r.id)),watch:b=>alive('rabbit').some(r=>r.hidden&&!b.has(r.id)),yes:'A rabbit dived for cover!',no:'The rabbits stayed out.',p:()=>0.4},
 ];
-const HUNCH_OPEN=9,HUNCH_WATCH=20;
+const HUNCH_OPEN=10*PACE,HUNCH_WATCH=20*PACE; // in island time: 10 real seconds to answer, then 20 to watch
 let hunchKey='';
 function startHunch(){
   const pool=HUNCHES.filter(x=>x.ok());if(!pool.length)return;const x=pool[Math.floor(Math.random()*pool.length)];
   G.hunch={x,id:Math.random().toString(36).slice(2,8),open:true,t0:S.t,close:S.t+HUNCH_OPEN,end:S.t+HUNCH_OPEN+HUNCH_WATCH,ans:{},hit:false,base:null,done:false};
-  G.players.forEach((p,i)=>{if(p.ai)G.hunch['ai'+i]=S.t+1+Math.random()*6});
-  hunchKey='';emitLog('Quick hunch: '+x.q,false,'nudge');
+  G.players.forEach((p,i)=>{if(p.ai)G.hunch['ai'+i]=S.t+(1+Math.random()*7)*PACE});
+  hunchKey='';
 }
 function answerHunch(pi,id,a){const H=G.hunch;if(!H||!H.open||H.id!==id||!G.players[pi]||G.players[pi].ai)return false;H.ans[pi]=a?1:0;hunchKey='';return true}
 function resolveHunch(res){
@@ -367,13 +367,13 @@ function renderHunch(){
 // ---------- Audience votes: spectators pick a wild event ----------
 const WILD=[
   {id:'shower',name:'Carrot shower',desc:'Three carrots pop up',go(){for(let i=0;i<3;i++)S.carrots.push(landPoint(0.15,0.6,[...S.burrows],4))}},
-  {id:'fog',name:'Sea fog',desc:'Nobody sees far for 15 s',go(){S.fogUntil=S.t+15}},
+  {id:'fog',name:'Sea fog',desc:'Nobody sees far for 15 s',go(){S.fogUntil=S.t+15*PACE}},
   {id:'heat',name:'Heatwave',desc:'Everyone gets thirsty',go(){for(const c of S.creatures)if(c.kind==='human'||c.kind==='fox')c.thirst=Math.min(100,c.thirst+40)}},
   {id:'gust',name:'Freak gust',desc:'A gale hits somewhere random',go(){const p=landPoint(0.05,1);S.gales.push({x:p.x,y:p.y,r:18,power:17,t:0,dur:2.5})}},
   {id:'siesta',name:'Lazy afternoon',desc:'Every creature feels full',go(){for(const c of S.creatures)c.hunger=Math.max(0,c.hunger-30)}},
   {id:'peckish',name:'Hungry hour',desc:'Every creature feels peckish',go(){for(const c of S.creatures)c.hunger=Math.min(100,c.hunger+25)}},
 ];
-const VOTE_OPEN=11;let voteKey='';
+const VOTE_OPEN=12*PACE;let voteKey='';
 function startVote(){
   const opts=shuffle(WILD.slice()).slice(0,3);
   G.vote={id:Math.random().toString(36).slice(2,8),opts,counts:[0,0,0],voters:new Map(),close:S.t+VOTE_OPEN,done:false,fake:G.mode==='demo'?3+Math.floor(Math.random()*9):0,bias:[Math.random(),Math.random(),Math.random()]};
@@ -402,6 +402,8 @@ function eventsTick(){hunchTick();voteTick()}
 
 function stopDemo(){clearLater();G.mode='local';G.phase='setup';G.rounds=+(document.querySelector('#roundSeg [aria-pressed="true"]')||{dataset:{r:3}}).dataset.r;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});show('setup')}
 $('#exitBtn').onclick=()=>stopDemo();
+G.speed=1;
+$('#speedBtn').onclick=()=>{G.speed=G.speed===1?2:1;$('#speedBtn').textContent=G.speed===1?'Speed 1×':'Speed 2×';$('#speedBtn').setAttribute('aria-pressed',G.speed>1)};
 $('#fsBtn').onclick=()=>{const el=document.documentElement;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(el.requestFullscreen)el.requestFullscreen().catch(()=>setHint('This browser would not go full screen.'))};
 document.addEventListener('fullscreenchange',()=>{$('#fsBtn').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
 
@@ -509,7 +511,7 @@ function blendVm(a,b,k){const prev=new Map(a.c.map(c=>[c[6],c]));
 function frame(now){
   const dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
   const playing=S&&!$('#play').hidden;
-  if(playing&&!S.paused&&!S.over){acc+=dt;while(acc>=0.05){step(0.05);acc-=0.05;if(S.over)break}
+  if(playing&&!S.paused&&!S.over){acc+=dt*PACE*G.speed;while(acc>=0.05){step(0.05);acc-=0.05;if(S.over)break}
     if(!S.over){
       if(S.t-lastNar>=0.25||S.t<lastNar){lastNar=S.t;narratorTick()}
       if(S.t-lastBuf>=0.1||S.t<lastBuf){lastBuf=S.t;G.buf.push(viewModel());if(G.buf.length>90)G.buf.shift()}
@@ -533,7 +535,7 @@ function frame(now){
     const P=POWERS.find(p=>p.id===G.pending);
     if(use3d)RENDER3D.render(vm,{cam,now,glow,aimCreature:!!(P&&P.target==='creature')});
     else if(ctx)RENDER.draw(ctx,cv.width,vm,{cam,now,minds,glow,aimCreature:!!(P&&P.target==='creature')});
-    $('#clock').textContent=fmt(DAY-S.t);$('#sunbar').style.width=clamp(S.t/DAY*100,0,100)+'%';
+    $('#clock').textContent=fmt((DAY-S.t)/PACE);$('#sunbar').style.width=clamp(S.t/DAY*100,0,100)+'%';
   }
   requestAnimationFrame(frame);
 }
